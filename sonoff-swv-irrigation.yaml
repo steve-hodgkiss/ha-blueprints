@@ -1,0 +1,272 @@
+blueprint:
+  name: Sonoff SWV Monthly Cyclic Irrigation Scheduler
+  description: >
+    Sends cyclic irrigation MQTT commands to Sonoff SWV valve with
+    global duration and interval per cycle, plus monthly Daily Watering Cycles.
+  domain: automation
+  source_url: https://github.com/steve-hodgkiss/ha-blueprints/blob/main/sonoff-swv-irrigation.yaml
+  # Inputs: Define all user-configurable parameters
+  input:
+    irrigation_device:
+      name: Irrigation Device
+      description: Select the irrigation device
+      selector:
+        device:
+          integration: mqtt
+
+    watering_time:
+      name: Watering Time
+      description: Time of day to start irrigation
+      default: "06:00:00"
+      selector:
+        time: {}
+
+    irrigation_duration:
+      name: Cycle Duration (minutes)
+      description: Duration of each watering cycle
+      default: 5
+      selector:
+        number:
+          min: 1
+          max: 10
+          step: 1
+          unit_of_measurement: minutes
+          mode: slider
+
+    irrigation_interval:
+      name: Cycle Interval (minutes)
+      description: Time between start of each watering cycle
+      default: 5
+      selector:
+        number:
+          min: 1
+          max: 10
+          step: 1
+          unit_of_measurement: minutes
+          mode: slider
+
+    low_temperature_sensor:
+      name: Low Temperature Sensor
+      description: Required to ensure irrigation does not run in freezing conditions
+      selector:
+        entity:
+          domain: sensor
+          device_class: temperature
+
+    low_temperature_threshold:
+      name: Low Temperature Threshold
+      description: Temperature below which watering will be skipped (°C)
+      default: 5
+      selector:
+        number:
+          min: 0
+          max: 10
+          step: 1
+          unit_of_measurement: °C
+          mode: slider
+
+    high_temperature_sensor:
+      name: High Temperature Sensor
+      description: Required to ensure irrigation runs for longer in high temperature conditions
+      selector:
+        entity:
+          domain: sensor
+          device_class: temperature
+
+    high_temperature_threshold:
+      name: High Temperature Threshold
+      description: Temperature above which extra watering cycles are added (°C)
+      default: 25
+      selector:
+        number:
+          min: 20
+          max: 35
+          step: 1
+          unit_of_measurement: °C
+          mode: slider
+
+    extra_cycles:
+      name: Extra High Temperature Cycles
+      description: Additional watering cycles to add during high temperatures
+      default: 2
+      selector:
+        number:
+          min: 1
+          max: 5
+          step: 1
+          mode: slider
+
+    monthly_cycles:
+      name: Monthly Daily Watering Cycles
+      icon: mdi:calendar-month
+      description: >
+        Define the number of daily watering cycles for each month.
+        These values can be adjusted based on seasonal needs.
+      collapsed: true
+      input:
+        # Daily Watering Cycles per month inputs (adjustable by user)
+        total_cycles_jan:
+          name: January Daily Watering Cycles
+          default: 2
+          selector:
+            number:
+              min: 0
+              max: 20
+              mode: slider
+
+        total_cycles_feb:
+          name: February Daily Watering Cycles
+          default: 2
+          selector:
+            number:
+              min: 0
+              max: 20
+              mode: slider
+
+        total_cycles_mar:
+          name: March Daily Watering Cycles
+          default: 3
+          selector:
+            number:
+              min: 0
+              max: 20
+              mode: slider
+
+        total_cycles_apr:
+          name: April Daily Watering Cycles
+          default: 4
+          selector:
+            number:
+              min: 0
+              max: 20
+              mode: slider
+
+        total_cycles_may:
+          name: May Daily Watering Cycles
+          default: 6
+          selector:
+            number:
+              min: 0
+              max: 20
+              mode: slider
+
+        total_cycles_jun:
+          name: June Daily Watering Cycles
+          default: 8
+          selector:
+            number:
+              min: 0
+              max: 20
+              mode: slider
+
+        total_cycles_jul:
+          name: July Daily Watering Cycles
+          default: 10
+          selector:
+            number:
+              min: 0
+              max: 20
+              mode: slider
+
+        total_cycles_aug:
+          name: August Daily Watering Cycles
+          default: 8
+          selector:
+            number:
+              min: 0
+              max: 20
+              mode: slider
+
+        total_cycles_sep:
+          name: September Daily Watering Cycles
+          default: 6
+          selector:
+            number:
+              min: 0
+              max: 20
+              mode: slider
+
+        total_cycles_oct:
+          name: October Daily Watering Cycles
+          default: 4
+          selector:
+            number:
+              min: 0
+              max: 20
+              mode: slider
+
+        total_cycles_nov:
+          name: November Daily Watering Cycles
+          default: 2
+          selector:
+            number:
+              min: 0
+              max: 20
+              mode: slider
+
+        total_cycles_dec:
+          name: December Daily Watering Cycles
+          default: 2
+          selector:
+            number:
+              min: 0
+              max: 20
+              mode: slider
+
+# Trigger: Executed daily at the specified watering_time
+trigger:
+  - platform: time
+    at: !input watering_time
+
+# Condition: Water only if temperature is above 5°C to avoid frost risk
+condition:
+  - condition: numeric_state
+    entity_id: !input low_temperature_sensor
+    above: !input low_temperature_threshold
+
+# Action: Send MQTT cyclic irrigation command with monthly total cycle count
+action:
+  - variables:
+      monthly_cycles:
+        1: !input total_cycles_jan
+        2: !input total_cycles_feb
+        3: !input total_cycles_mar
+        4: !input total_cycles_apr
+        5: !input total_cycles_may
+        6: !input total_cycles_jun
+        7: !input total_cycles_jul
+        8: !input total_cycles_aug
+        9: !input total_cycles_sep
+        10: !input total_cycles_oct
+        11: !input total_cycles_nov
+        12: !input total_cycles_dec
+      irrigation_duration: !input irrigation_duration
+      irrigation_device: !input irrigation_device
+      irrigation_interval: !input irrigation_interval
+      low_temperature_threshold: !input low_temperature_threshold
+      high_temperature_sensor: !input high_temperature_sensor
+      high_temperature_threshold: !input high_temperature_threshold
+      extra_cycles: !input extra_cycles
+      device_name: "{{ device_name(irrigation_device) }}"
+      topic: "zigbee2mqtt/{{ device_name }}/set"
+      adjusted_cycles: >-
+        {% set base_cycles = monthly_cycles[now().month|int] | int %}
+        {% set temperature = states(high_temperature_sensor) | float %}
+        {% if temperature > (high_temperature_threshold) %}
+          {{ base_cycles + (extra_cycles) }}
+        {% else %}
+          {{ base_cycles }}
+        {% endif %}
+
+  - service: mqtt.publish
+    data:
+      topic: "{{ topic }}"
+      payload: >-
+        {
+          "cyclic_timed_irrigation": {
+            "total_number": {{ adjusted_cycles | int }},
+            "irrigation_duration": {{ irrigation_duration * 60 }},
+            "irrigation_interval": {{ irrigation_interval * 60 }},
+            "current_count": 0
+          }
+        }
